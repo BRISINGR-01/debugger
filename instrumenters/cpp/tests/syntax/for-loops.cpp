@@ -2,6 +2,7 @@
 #include <initializer_list>
 #include <iostream>
 #include <map>
+#include <vector>
 
 // DO NOT FORMAT
 
@@ -40,7 +41,8 @@ int main()
     for (; a < 6; a++)
         ;
 
-    for (auto &&i : {3, 4, 5})
+    const std::vector<int> nums{3, 4, 5};
+    for (auto &&i : nums)
     {
         const auto b = i * 2;
     }
@@ -54,7 +56,7 @@ int main()
         const auto b = i * 2;
 
     for (auto &&i : {3, 4, 5})
-        const auto c = i * 2;
+        const auto c = i * (i % 2);
 
     for (auto &&i : {3, 4, 5})
     {

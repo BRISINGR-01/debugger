@@ -57,7 +57,7 @@ void ValueSerializer::constructStructPrinter(RecordDecl *RD, Rewriter &RW)
 
   if (auto *CTSD = dyn_cast<ClassTemplateSpecializationDecl>(RD))
   {
-    unsigned typeArgCount = printer.extraArgs;
+    unsigned typeArgCount = printer.extraPrinters;
     for (const TemplateArgument &arg : CTSD->getTemplateArgs().asArray())
       if (arg.getKind() == TemplateArgument::Type)
       {

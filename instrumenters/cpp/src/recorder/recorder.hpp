@@ -16,8 +16,11 @@ inline const std::string __dbg_cstr(const char *v);
 #ifdef __cplusplus
 #include <sstream>
 #include <vector>
-template <typename T, typename Alloc>
-inline const std::string __dbg_vector(const std::vector<T, Alloc> &v, __dbg_printer_t printer);
+template <typename T>
+inline const std::string __dbg_vector(const std::vector<T> &v, __dbg_printer_t printer);
+#include <map>
+template <typename K, typename V>
+inline const std::string __dbg_map(const std::map<K, V> &m, __dbg_printer_t printerKey, __dbg_printer_t printerVal);
 inline const std::string __dbg_addr(const void *v);
 #endif
 
@@ -59,6 +62,9 @@ inline const std::string __dbg_basic_string(const std::string str) { return str;
 /* signature every generated per-element wrapper must match */
 typedef std::string (*__dbg_printer_t)(const void *elem);
 
+template <typename T>
+using __dbg_printer_T = std::string (*)(const T &elem);
+
 // fixed-size arrays: every element is already expanded at the call site
 template <typename... Parts>
 inline std::string __dbg_arr(std::size_t total, std::size_t shown, Parts &&...parts)
@@ -82,18 +88,34 @@ inline std::string __dbg_arr(std::size_t total, std::size_t shown, Parts &&...pa
 #include <cstdint>
 #include <sstream>
 #include <vector>
-template <typename T, typename Alloc>
-inline const std::string __dbg_vector(const std::vector<T, Alloc> &v, __dbg_printer_t printer)
+template <typename T>
+inline const std::string __dbg_vector(const std::vector<T> &v, __dbg_printer_T<T> printer)
 {
     if (v.empty())
         return "[]";
 
-    std::string out = "[";
+    std::string out{'['};
 
     for (const auto &el : v)
         out += printer(el) + ", ";
 
     out[out.size() - 1] = ']';
+
+    return out;
+}
+#include <map>
+template <typename K, typename V>
+inline const std::string __dbg_map(const std::map<K, V> &m, __dbg_printer_T<K> printerKey, __dbg_printer_T<V> printerVal)
+{
+    if (m.empty())
+        return "{}";
+
+    std::string out{'{'};
+
+    for (const auto &[k, v] : m)
+        out += '"' + printerKey(k) + "\":" + printerVal(v) + ", ";
+
+    out[out.size() - 1] = '}';
 
     return out;
 }

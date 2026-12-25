@@ -73,18 +73,34 @@ bool InstrumentVisitor::TraverseForStmt(ForStmt *S)
 bool InstrumentVisitor::VisitCXXForRangeStmt(CXXForRangeStmt *S)
 {
     VarDecl *VD = S->getLoopVariable();
-    if (!VD || VD->isImplicit() || VD->getName().empty())
+    if (!VD || VD->isImplicit())
         return true;
 
     auto loc = getLoc(S->getBeginLoc(), S->getEndLoc());
     if (!loc)
         return true;
 
-    auto varLoc = getLoc(VD->getBeginLoc(), VD->getEndLoc());
-    if (!varLoc)
-        return true;
+    std::vector<Var> vars;
+    if (auto *DD = dyn_cast<DecompositionDecl>(VD)) // ex: for (auto &[idx, val] : {...})
+    {
+        for (auto *Binding : DD->bindings())
+        {
+            if (const auto varLoc = getLoc(Binding->getBeginLoc(), Binding->getEndLoc()))
+            {
+                vars.push_back({Binding->getNameAsString(), Binding->getBinding()->getType(), *varLoc});
+            }
+        }
+    }
+    else
+    {
+        const auto varLoc = getLoc(VD->getBeginLoc(), VD->getEndLoc());
+        if (!varLoc)
+            return true;
 
-    instrumentLoopBody(S->getBody(), construct_loop_iter(*loc, {Var{VD->getNameAsString(), VD->getType(), *varLoc}}));
+        vars.push_back({VD->getNameAsString(), VD->getType(), *varLoc});
+    }
+
+    instrumentLoopBody(S->getBody(), construct_loop_iter(*loc, vars));
 
     return true;
 }

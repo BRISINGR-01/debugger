@@ -18,7 +18,7 @@ using namespace clang;
 
 struct Printer
 {
-    const unsigned extraArgs;
+    const unsigned extraPrinters;
     const std::string fn;
 };
 

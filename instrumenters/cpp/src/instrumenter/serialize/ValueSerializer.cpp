@@ -25,6 +25,7 @@ ValueSerializer::ValueSerializer(const ASTContext &Ctx, Rewriter &RW) : Ctx(Ctx)
     printerFns.emplace_back(0, "__dbg_basic_string");
     printerFns.emplace_back(1, "__dbg_arr");
     printerFns.emplace_back(1, "__dbg_vector");
+    printerFns.emplace_back(2, "__dbg_map");
     printerFns.emplace_back(0, "__dbg_addr");
   }
 }
@@ -96,24 +97,24 @@ const Printer ValueSerializer::recordPrinter(const RecordDecl *RD)
 
 const std::string ValueSerializer::typeToStr(QualType QT, bool pretty)
 {
-  if (!pretty)
-  {
-    QT = QT.getCanonicalType();
-    if (QT.isNull())
-      return "null";
-  }
+  if (QT.isNull())
+    return "null";
 
-  if (QT.isNull())
-    return "null";
+  if (!pretty)
+    QT = QT.getCanonicalType();
+
   QT = QT.getNonReferenceType();
-  if (QT.isNull())
-    return "null";
   QT = QT.getUnqualifiedType();
+
   if (QT.isNull())
     return "null";
 
   if (QT->isBooleanType())
+  {
+    if (pretty)
+      return "bool";
     return Ctx.getLangOpts().CPlusPlus ? "bool" : "_Bool";
+  }
 
   return QT.getAsString();
 }
@@ -314,30 +315,46 @@ const std::string ValueSerializer::serialize(const std::string expr, QualType T)
     if (!printer)
       return unsupported(T);
 
-    int extraArgs = printer->extraArgs;
+    int extraPrinters = printer->extraPrinters;
 
     // Non-template record (plain struct/class) — printer takes only the value.
     const auto *CTSD = dyn_cast<ClassTemplateSpecializationDecl>(RD);
     if (!CTSD)
       return printer->fn + "(" + expr + ")";
 
-    // Template specialization — append one lambda per TYPE template argument.
-    std::stringstream call;
+    // C++ only: Template specialization — append one lambda per TYPE template argument.
+    std::vector<QualType> types;
 
-    call << printer->fn << "(" << expr;
     for (const TemplateArgument &arg : CTSD->getTemplateArgs().asArray())
     {
       if (arg.getKind() != TemplateArgument::Type)
         continue; // skip non-type args (e.g. std::array<T, N>'s N)
 
-      if (extraArgs-- <= 0)
+      if (extraPrinters-- <= 0)
         break;
 
-      QualType elemT = arg.getAsType();
-      std::string elemStr = typeToStr(elemT, false);
+      types.push_back(arg.getAsType());
+    }
 
-      call << ", [](const " + elemStr + " &el) { return " +
-                  serialize("el", elemT) + "; }";
+    std::stringstream call;
+    call << printer->fn;
+    if (!types.empty())
+    {
+      call << '<';
+      for (size_t i = 0; i < types.size(); i++)
+      {
+        call << typeToStr(types[i], false);
+        if (i != types.size() - 1)
+          call << ',';
+      }
+      call << '>';
+    }
+    call << "(" << expr;
+
+    for (const QualType type : types)
+    {
+      call << ", [](const " << typeToStr(type, false)
+           << " &el) { return " << serialize("el", type) << "; }";
     }
     call << ")";
 
@@ -345,7 +362,7 @@ const std::string ValueSerializer::serialize(const std::string expr, QualType T)
   }
 
   const auto printer = getPrinter(T);
-  if (printer.extraArgs == 0)
+  if (printer.extraPrinters == 0)
     return printer.fn + "(" + expr + ")";
 
   return unsupported(T);
