@@ -236,6 +236,10 @@ IntVector aliasVector;
 
 Nested nested;
 
+
+    size_t startAddr = fields[0]->address, endAddr = startAddr + 1;
+
+
 )cpp";
 // -----------------------------------------------------------------------------
 // Visitor

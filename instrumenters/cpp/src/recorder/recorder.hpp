@@ -14,16 +14,16 @@ inline const std::string __dbg_long_double(const long double v);
 inline const std::string __dbg_cstr(const char *v);
 
 #ifdef __cplusplus
-#include <vector>
 #include <sstream>
+#include <vector>
 template <typename T, typename Alloc>
 inline const std::string __dbg_vector(const std::vector<T, Alloc> &v, __dbg_printer_t printer);
 inline const std::string __dbg_addr(const void *v);
 #endif
 
-struct __dbg_Fn_arg;
+struct __dbg_Var;
 static std::string __dbg_gen_id(std::string file, int line);
-inline void __func_enter(const std::string ctx, const std::string func_name, const struct __dbg_Fn_arg args[], int args_count);
+inline void __func_enter(const std::string ctx, const std::string func_name, const struct __dbg_Var args[], int args_count);
 inline void __func_exit(const std::string ctx);
 inline void __func_return(const std::string ctx, std::string type, std::string returnVal);
 inline void __var_decl(const std::string ctx, std::string name, std::string type, std::string val);
@@ -50,6 +50,11 @@ inline const std::string __dbg_long_double(const long double v) { return std::to
 inline const std::string __dbg_cstr(const char *v) { return '"' + std::string(v) + '"'; }
 inline const std::string __dbg_null(void) { return "null"; }
 inline const std::string __dbg_unsupported(void) { return "\"<unsupported>\""; }
+inline const std::string __dbg_unsupported_type(const std::string t) { return "\"<" + t + ">\""; }
+
+#ifdef __cplusplus
+
+inline const std::string __dbg_basic_string(const std::string str) { return str; }
 
 /* signature every generated per-element wrapper must match */
 typedef std::string (*__dbg_printer_t)(const void *elem);
@@ -74,10 +79,9 @@ inline std::string __dbg_arr(std::size_t total, std::size_t shown, Parts &&...pa
     return out + "]";
 }
 
-#ifdef __cplusplus
-#include <vector>
-#include <sstream>
 #include <cstdint>
+#include <sstream>
+#include <vector>
 template <typename T, typename Alloc>
 inline const std::string __dbg_vector(const std::vector<T, Alloc> &v, __dbg_printer_t printer)
 {
@@ -105,7 +109,7 @@ inline const std::string __dbg_addr(const void *v)
 #endif
 
 // ==== Event constructors =================================
-struct __dbg_Fn_arg
+struct __dbg_Var
 {
     std::string name;
     std::string type;
@@ -166,7 +170,7 @@ inline const std::string __dbg_fmt_val(const std::string name, const std::string
     return std::string("") + __DBG_JFS("name", name) + ',' + __DBG_JFS("type", type) + ',' + __DBG_JFS("val", value);
 }
 
-inline void __func_enter(const std::string ctx, const std::string func_name, const struct __dbg_Fn_arg args[], int args_count)
+inline void __func_enter(const std::string ctx, const std::string func_name, const struct __dbg_Var args[], unsigned args_count)
 {
     std::string args_str;
     for (size_t i = 0; i < args_count; i++)
@@ -208,6 +212,28 @@ inline void __var_change(const std::string ctx, std::string name, std::string ty
 inline void __expr(const std::string ctx, std::string type, std::string val)
 {
     __dbg_emit('{' + ctx + ',' + __DBG_JFS("type", type) + "," + __DBG_JFS("val", val) + '}');
+}
+inline void __loop_iter(const std::string ctx, int iteration, const struct __dbg_Var vars[], unsigned vars_count)
+{
+    std::string vars_str;
+    for (size_t i = 0; i < vars_count; i++)
+    {
+        if (i == 0)
+        {
+            vars_str = '[';
+        }
+
+        vars_str += '{' + __dbg_fmt_val(vars[i].name, vars[i].type, vars[i].value) + "," + __dbg_fmt_loc(vars[i].startLine, vars[i].startCol, vars[i].endLine, vars[i].endCol) + "},";
+
+        if (i == vars_count - 1)
+        {
+            vars_str[vars_str.size() - 1] = ']';
+        }
+    }
+    if (vars_count == 0)
+        vars_str = "[]";
+
+    __dbg_emit('{' + ctx + ',' + __DBG_JFN("n", iteration) + "," + __DBG_JF("vars", vars_str) + '}');
 }
 
 #endif // __DBG_IMPL

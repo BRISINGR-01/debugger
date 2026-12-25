@@ -1,26 +1,39 @@
 # CPP Instrumenter
 
+A C/CPP instrumenter (built with clang) injecting recorder code which tracks variable declarations, changes, function enters, calls, exit values...
+It is unaware of compiler (gcc, clang...), compilation method (make, cmake...), OS (Linux, Windows, RTOS) and environment.
+
 ### Dependencies
+
 - clang 22.1.8
 
-### Running
+### Compiling & Running
+
+For compilation and testing are created the following scripts:
+
+- `build.sh`
+- `test.sh`
+
+They have to be run from the directory they are placed in
+
+#### Manual isntrumentation
+
 ```sh
-clang++ -std=c++20  -o /dev/null
-     -fplugin=./src/build/Instrumenter.so
-     -fplugin-arg-instrumenter-<path to root>/.debug
+clang++ -std=c++20 -o /dev/null \
+     -fplugin=<path to root>/build/Instrumenter.so \
+     -fplugin-arg-instrumenter-<path to root>/.debug \
      <list of files>
 ```
 
 If it is a single file without a _main_ (and a main is needed) function add `-c`.
 
 ### Communication
+
 file
 
-### Files 
+### Files
+
 - .c
 - .cpp
 - .h
 - .hpp
-
-## Future notes
-- use bear todetermine in which put implementation of debugger. ex: (keep track of used command) first time put implementation in every file as now, let bear detect files, then be selective.

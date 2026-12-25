@@ -25,10 +25,20 @@ program
 	.option("-n, --no-restart", "do not restart on file changes")
 	.option("-f, --file <file>", "file to which to direct events", String)
 	.option("-W, --no-watch", "no file watching")
+	.option(
+		"-I, --include-headers <path>",
+		"Include C/C++ headers",
+		(value: string, acc: string[]) => {
+			acc.push(value);
+			return acc;
+		},
+		[],
+	)
 	.allowExcessArguments(true)
 	.parse(process.argv);
 
 const opts = program.opts();
+
 const command = program.args.join(" ");
 
 const sourceDir = opts.path ? path.resolve(opts.path) : process.cwd();
@@ -42,6 +52,7 @@ const dbg = await createDebugger({
 	shouldRestart: opts.restart,
 	shouldWatch: opts.watch,
 	httpPort: opts.port,
+	includeHeaders: opts.includeHeaders,
 });
 
 process.on("SIGINT", async () => {

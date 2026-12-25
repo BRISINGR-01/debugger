@@ -1,2 +1,2 @@
 cd build
-ctest --debug --output-on-failure -O /tmp/a
+ctest --debug --output-on-failure

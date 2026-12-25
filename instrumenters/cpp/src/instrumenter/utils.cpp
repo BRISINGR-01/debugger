@@ -1,9 +1,10 @@
+#include <clang/AST/ParentMapContext.h>
+#include <fstream>
 #include <mutex>
 #include <string>
-#include <fstream>
-#include <clang/AST/ParentMapContext.h>
 
-#include "./include/utils.hpp"
+#include "Ctx.hpp"
+#include "utils.hpp"
 
 const std::string escape(std::string s)
 {
@@ -27,29 +28,28 @@ const std::string sanitizeStr(std::string s)
 }
 
 // Get the source text of an expression (may be empty on failure).
-std::string exprText(const Expr *e, const SourceManager &SM,
-                     const LangOptions &LO)
+std::string exprText(const Expr *e)
 {
     if (!e)
         return {};
     CharSourceRange r = CharSourceRange::getTokenRange(e->getSourceRange());
     bool invalid = false;
-    StringRef s = Lexer::getSourceText(r, SM, LO, &invalid);
+    StringRef s = Lexer::getSourceText(r, *Ctx::SM, *Ctx::LO, &invalid);
     if (invalid)
         return {};
     return s.str();
 }
 
-std::optional<Loc> getLoc(SourceLocation start, SourceLocation end, const SourceManager &SM)
+std::optional<Loc> getLoc(SourceLocation start, SourceLocation end)
 {
     if (start.isInvalid() || end.isInvalid() ||
-        SM.isInSystemHeader(start) || SM.isInSystemHeader(end))
+        Ctx::SM->isInSystemHeader(start) || Ctx::SM->isInSystemHeader(end))
         return {};
 
-    PresumedLoc p_start = SM.getPresumedLoc(start);
+    PresumedLoc p_start = Ctx::SM->getPresumedLoc(start);
     if (p_start.isInvalid())
         return {};
-    PresumedLoc p_end = SM.getPresumedLoc(end);
+    PresumedLoc p_end = Ctx::SM->getPresumedLoc(end);
     if (p_end.isInvalid())
         return {};
 
@@ -67,9 +67,9 @@ bool shouldSkipFn(const std::string &funcName)
     return false;
 }
 
-std::string getLambdaVariableName(CXXMethodDecl *FD, ASTContext &Ctx)
+std::string getLambdaVariableName(CXXMethodDecl *FD)
 {
-    auto Parents = Ctx.getParents(*FD);
+    auto Parents = Ctx::CTX->getParents(*FD);
 
     while (!Parents.empty())
     {
@@ -81,7 +81,7 @@ std::string getLambdaVariableName(CXXMethodDecl *FD, ASTContext &Ctx)
         if (const auto *FD2 = Parent.get<FunctionDecl>())
             break;
 
-        auto Next = Ctx.getParents(Parent);
+        auto Next = Ctx::CTX->getParents(Parent);
         if (Next.empty())
             break;
 

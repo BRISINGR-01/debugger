@@ -37,7 +37,10 @@ add_definitions(${LLVM_DEFINITIONS})
 set(SRC "src")
 
 add_library(${SRC} SHARED
+    src/instrumenter/include/Ctx.hpp
+    src/instrumenter/Ctx.cpp
     src/instrumenter/instrumenter.cpp
+    src/instrumenter/statements.cpp
     src/instrumenter/functions.cpp
     src/instrumenter/expressions.cpp
     src/instrumenter/include/instrumenter.hpp
@@ -48,6 +51,7 @@ add_library(${SRC} SHARED
     src/instrumenter/schema.cpp
     src/instrumenter/include/schema.hpp
     src/instrumenter/serialize/ValueSerializer.cpp
+    src/instrumenter/serialize/ValueSerializerConstructs.cpp
     src/instrumenter/serialize/ValueSerializer.hpp
     src/instrumenter/serialize/json.cpp
     src/instrumenter/serialize/json.hpp
@@ -131,45 +135,45 @@ endif()
 
 set(TEST_NAME "Test")
 
-add_executable(${TEST_NAME}
-    tests/syntax.cpp
-)
+# add_executable(${TEST_NAME}
+#     tests/syntax.cpp
+# )
 
-if(TARGET clang-cpp)
-    target_link_libraries(${TEST_NAME}
-        PRIVATE
-        ${SRC}
-        nlohmann_json::nlohmann_json
-        clang-cpp
-        LLVM
-    )
-else()
-    target_link_libraries(${TEST_NAME}
-        PRIVATE
-        ${SRC}
-        nlohmann_json::nlohmann_json
-        clangAST
-        clangASTMatchers
-        clangBasic
-        clangFrontend
-        clangLex
-        clangRewrite
-        clangTooling
-        LLVM
-    )
-endif()
+# if(TARGET clang-cpp)
+#     target_link_libraries(${TEST_NAME}
+#         PRIVATE
+#         ${SRC}
+#         nlohmann_json::nlohmann_json
+#         clang-cpp
+#         LLVM
+#     )
+# else()
+#     target_link_libraries(${TEST_NAME}
+#         PRIVATE
+#         ${SRC}
+#         nlohmann_json::nlohmann_json
+#         clangAST
+#         clangASTMatchers
+#         clangBasic
+#         clangFrontend
+#         clangLex
+#         clangRewrite
+#         clangTooling
+#         LLVM
+#     )
+# endif()
 
-add_test(
-    NAME cpp_test
-    COMMAND $<TARGET_FILE:${TEST_NAME}>
-)
+# add_test(
+#     NAME cpp_test
+#     COMMAND $<TARGET_FILE:${TEST_NAME}>
+# )
 
-execute_process(
-    COMMAND ${LLVM_TOOLS_BINARY_DIR}/clang++ -print-resource-dir
-    OUTPUT_VARIABLE CLANG_RESOURCE_DIR
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
+# execute_process(
+#     COMMAND ${LLVM_TOOLS_BINARY_DIR}/clang++ -print-resource-dir
+#     OUTPUT_VARIABLE CLANG_RESOURCE_DIR
+#     OUTPUT_STRIP_TRAILING_WHITESPACE
+# )
 
-target_compile_definitions(${TEST_NAME} PRIVATE
-    CLANG_RESOURCE_DIR="${CLANG_RESOURCE_DIR}"
-)
+# target_compile_definitions(${TEST_NAME} PRIVATE
+#     CLANG_RESOURCE_DIR="${CLANG_RESOURCE_DIR}"
+# )

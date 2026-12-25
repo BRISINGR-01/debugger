@@ -1,14 +1,14 @@
-#include "include/construct_calls.hpp"
+#include "construct_calls.hpp"
+#include "Ctx.hpp"
 
-void addCtx(
-    std::ostringstream &os, const std::string &kind, Loc &loc)
+void addCtx(std::ostringstream &os, const std::string &kind, const Loc &loc)
 {
     os << "__dbg_fmt_ctx(__dbg_ctx_id, \"" << kind << "\","
        << loc.start.line << "," << loc.start.col << ","
        << loc.end.line << "," << loc.end.col << ")";
 }
 
-int construct_args(std::ostringstream &os, clang::FunctionDecl *FD, const SourceManager &SM, const LangOptions &LO, ValueSerializer &serializer)
+int construct_args(std::ostringstream &os, clang::FunctionDecl *FD)
 {
     int args_count = 0;
     for (const ParmVarDecl *P : FD->parameters())
@@ -17,7 +17,7 @@ int construct_args(std::ostringstream &os, clang::FunctionDecl *FD, const Source
             args_count++;
     }
 
-    os << "struct __dbg_Fn_arg __dbg_args[" + std::to_string(args_count) + "] = {";
+    os << "struct __dbg_Var __dbg_args[" << args_count << +"] = {";
 
     for (const ParmVarDecl *P : FD->parameters())
     {
@@ -26,14 +26,14 @@ int construct_args(std::ostringstream &os, clang::FunctionDecl *FD, const Source
         std::string name = P->getNameAsString();
         const QualType type = P->getType();
 
-        auto loc = getLoc(P->getBeginLoc(), Lexer::getLocForEndOfToken(P->getEndLoc(), 0, SM, LO), SM);
+        auto loc = getLoc(P->getBeginLoc(), Lexer::getLocForEndOfToken(P->getEndLoc(), 0, *Ctx::SM, *Ctx::LO));
         if (!loc.has_value())
             continue;
 
         os << "{\""
            << escape(name) << "\",\""
-           << escape(serializer.typeToStr(type)) << "\","
-           << serializer.serialize(name, type) << ","
+           << escape(Ctx::serializer->typeToStr(type)) << "\","
+           << Ctx::serializer->serialize(name, type) << ","
            << std::to_string(loc->start.line) << ","
            << std::to_string(loc->start.col) << ","
            << std::to_string(loc->end.line) << ","
@@ -46,36 +46,36 @@ int construct_args(std::ostringstream &os, clang::FunctionDecl *FD, const Source
     return args_count;
 }
 
-const std::string construct_func_enter_ev(const std::string &file, Loc &loc, const std::string &func, clang::FunctionDecl *FD, const SourceManager &SM, const LangOptions &LO, ValueSerializer &serializer)
+std::string construct_func_enter_ev(const std::string &file, Loc &loc, const std::string &func, clang::FunctionDecl *FD)
 {
     std::ostringstream os;
-    int args_count = construct_args(os, FD, SM, LO, serializer);
-    os << "std::string __dbg_ctx_id = __dbg_gen_id(\"" << escape(file) << "\", " + std::to_string(loc.start.line) + ");\n"
+    int args_count = construct_args(os, FD);
+    os << "std::string __dbg_ctx_id = __dbg_gen_id(\"" << escape(file) << "\", " << loc.start.line << ");\n"
        << "__func_enter(";
     addCtx(os, "enter", loc);
-    os << ", \"" << escape(func) << "\", __dbg_args, " << std::to_string(args_count) << ");\n";
+    os << ", \"" << escape(func) << "\", __dbg_args, " << args_count << ");\n";
     return os.str();
 }
 
-const std::string construct_func_return_ev(Loc &loc, ReturnStmt *RS, clang::SourceManager &SM, const clang::LangOptions &LO, ValueSerializer &serializer)
+std::string construct_func_return_ev(Loc &loc, ReturnStmt *RS)
 {
     Expr *retVal = RS->getRetValue();
     if (!retVal)
         return construct_func_exit_ev(loc);
-    std::string rtext = exprText(retVal, SM, LO);
+    std::string rtext = exprText(retVal);
     if (rtext.empty())
         return construct_func_exit_ev(loc);
 
-    std::string tname = serializer.typeToStr(retVal->getType());
+    std::string tname = Ctx::serializer->typeToStr(retVal->getType());
     std::ostringstream os;
 
     os << "__func_return(";
     addCtx(os, "exit", loc);
-    os << ",\"" << escape(tname) << "\"," << serializer.serialize(rtext, retVal->getType()) << ");\n";
+    os << ",\"" << escape(tname) << "\"," << Ctx::serializer->serialize(rtext, retVal->getType()) << ");\n";
     return os.str();
 }
 
-const std::string construct_func_exit_ev(Loc &loc)
+std::string construct_func_exit_ev(Loc &loc)
 {
     std::ostringstream os;
     os << "__func_exit(";
@@ -85,7 +85,7 @@ const std::string construct_func_exit_ev(Loc &loc)
     return os.str();
 }
 
-const std::string construct_var_decl_ev(Loc &loc, VarDecl *VD, ValueSerializer &serializer)
+std::string construct_var_decl_ev(const Loc &loc, VarDecl *VD)
 {
     const std::string name = VD->getNameAsString();
     const QualType type = VD->getType();
@@ -93,52 +93,62 @@ const std::string construct_var_decl_ev(Loc &loc, VarDecl *VD, ValueSerializer &
     std::ostringstream os;
     os << "__var_decl(";
     addCtx(os, "declare", loc);
-    os << ", \"" << name << "\", \"" << serializer.typeToStr(type) << "\", " << serializer.serialize(name, type) << ");\n";
+    os << ", \"" << name << "\", \"" << Ctx::serializer->typeToStr(type) << "\", " << Ctx::serializer->serialize(name, type) << ");\n";
 
     return os.str();
 }
 
-const std::string construct_var_assign(const QualType type, const std::string name, const std::string expr, ValueSerializer &serializer)
+std::string construct_var_decl(Var var)
 {
-    return serializer.typeToStr(type, false) + " " + name + " = " + expr + ";\n";
+    return Ctx::serializer->typeToStr(var.type, false) + " " + var.name + ";\n";
 }
 
-const std::string construct_expr_ev(Loc &loc, const QualType type, const std::string tmpVarName, ValueSerializer &serializer)
+std::string construct_var_assign(Var var, const std::string expr)
+{
+    return Ctx::serializer->typeToStr(var.type, false) + " " + var.name + " = " + expr + ";\n";
+}
+
+std::string construct_expr_ev(Var var)
 {
     std::ostringstream os;
     os << "__expr(";
-    addCtx(os, "expr", loc);
-    os << ", \"" << serializer.typeToStr(type) << "\", " << serializer.serialize(tmpVarName, type) << ");\n";
+    addCtx(os, "expr", var.loc);
+    os << ", \"" << Ctx::serializer->typeToStr(var.type) << "\", " << Ctx::serializer->serialize(var.name, var.type) << ")";
 
     return os.str();
 }
 
-const std::string construct_assign_ev(Loc &loc, const QualType type, const std::string name, const std::string oldVarName, const std::string tmpVarName, ValueSerializer &serializer)
+std::string construct_loop_iter(const Loc &loc, std::vector<Var> vars)
+{
+    std::ostringstream os;
+    os << "static int __dbg_iter = 0;\nstruct __dbg_Var __dbg_loop_vars[" << vars.size() << +"] = {";
+
+    for (const Var &var : vars)
+    {
+        os << "{\""
+           << escape(var.name) << "\",\""
+           << escape(Ctx::serializer->typeToStr(var.type)) << "\","
+           << Ctx::serializer->serialize(var.name, var.type) << ","
+           << var.loc.start.line << ","
+           << var.loc.start.col << ","
+           << var.loc.end.line << ","
+           << var.loc.end.col
+           << "},";
+    }
+
+    os << "};\n__loop_iter(";
+    addCtx(os, "loop_iter", loc);
+    os << ", __dbg_iter++, __dbg_loop_vars," << vars.size() << ");";
+
+    return os.str();
+}
+
+std::string construct_assign_ev(Var var, const std::string oldVarName, const std::string tmpVarName)
 {
     std::ostringstream os;
     os << "__var_change(";
-    addCtx(os, "change", loc);
-    os << ", \"" << name << "\", \"" << serializer.typeToStr(type) << "\", " << serializer.serialize(tmpVarName, type) << ", " << serializer.serialize(oldVarName, type) << ");\n";
+    addCtx(os, "change", var.loc);
+    os << ", \"" << var.name << "\", \"" << Ctx::serializer->typeToStr(var.type) << "\", " << Ctx::serializer->serialize(tmpVarName, var.type) << ", " << Ctx::serializer->serialize(oldVarName, var.type) << ")";
 
     return os.str();
-}
-
-const std::string construct_serializer_header(ValueSerializer &serializer)
-{
-    std::stringstream out;
-    out << "#ifdef __DBG_SERIALIZERS\n";
-    for (auto &&printer : serializer.customPrinterSignatures)
-    {
-        out << printer << ";\n";
-    }
-
-    out << "#else\n#define __DBG_SERIALIZERS\n";
-
-    for (auto &&printer : serializer.customPrinterFnImpls)
-    {
-        out << printer << '\n';
-    }
-    out << "#endif\n";
-
-    return out.str();
 }

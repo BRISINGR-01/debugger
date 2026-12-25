@@ -3,19 +3,17 @@
 
 bool InstrumentVisitor::VisitFunctionDecl(FunctionDecl *FD)
 {
-
-    if (!FD->hasBody() || !FD->isThisDeclarationADefinition()) // Only visit function definitions, skip declarations.
-        return true;
-    if (FD->isImplicit()) // Skip if already instrumented in this pass or if it's a compiler builtin.
+    // Only instrument user made definitions, no declarations
+    if (FD->isDefaulted() || FD->isDeleted() || !FD->hasBody() || FD->isImplicit() || !FD->isThisDeclarationADefinition())
         return true;
 
     Stmt *body = FD->getBody();
     if (!body)
         return true;
 
-    serializer.registerIfPrinter(FD);
+    Ctx::serializer->registerIfPrinter(FD);
 
-    std::optional<Loc> location = getLoc(body->getBeginLoc(), body->getEndLoc(), SM);
+    std::optional<Loc> location = getLoc(body->getBeginLoc(), body->getEndLoc());
     if (!location.has_value())
         return true;
 
@@ -29,20 +27,20 @@ bool InstrumentVisitor::VisitFunctionDecl(FunctionDecl *FD)
     std::string func = FD->getQualifiedNameAsString();
     if (func == "(lambda)::operator()")
     {
-        func = getLambdaVariableName(static_cast<CXXMethodDecl *>(FD), Ctx);
+        func = getLambdaVariableName(static_cast<CXXMethodDecl *>(FD));
     }
     else if (shouldSkipFn(func))
     {
-        RW.InsertTextAfter(insertPt, " ");
+        Ctx::RW->InsertTextAfter(insertPt, " ");
         // in case of a single file with nothing else to instrument, signify the file has to be copied still
         return false;
     }
 
-    PresumedLoc p_start = SM.getPresumedLoc(body->getBeginLoc());
+    PresumedLoc p_start = Ctx::SM->getPresumedLoc(body->getBeginLoc());
     if (p_start.isInvalid())
         return true;
     std::string file = p_start.getFilename();
-    RW.InsertTextAfter(insertPt, construct_func_enter_ev(file, *location, func, FD, SM, LO, serializer));
+    Ctx::RW->InsertTextAfter(insertPt, construct_func_enter_ev(file, *location, func, FD));
 
     // ── Wrap return statements ────────────────────────────────────────────
     walkForReturns(CS, FD, func);
@@ -51,15 +49,8 @@ bool InstrumentVisitor::VisitFunctionDecl(FunctionDecl *FD)
     {
         SourceLocation insertLoc = CS->getRBracLoc();
 
-        auto endLocation = getLoc(insertLoc, insertLoc, SM);
-        if (endLocation.has_value())
-        {
-            RW.InsertTextAfter(insertLoc, construct_func_exit_ev(*endLocation));
-        }
-        else
-        {
-            RW.InsertTextAfter(insertLoc, construct_func_exit_ev(*location));
-        }
+        auto endLocation = getLoc(insertLoc, insertLoc);
+        Ctx::RW->InsertTextAfter(insertLoc, construct_func_exit_ev(endLocation.has_value() ? *endLocation : *location));
     }
 
     return true;
@@ -101,24 +92,24 @@ void InstrumentVisitor::walkForReturns(Stmt *S, FunctionDecl *FD, const std::str
         walkForReturns(child, FD, fname);
     }
 }
-void InstrumentVisitor::instrumentReturn(ReturnStmt *RS, FunctionDecl *FD,
-                                         const std::string &fname)
+
+void InstrumentVisitor::instrumentReturn(ReturnStmt *RS, FunctionDecl *FD, const std::string &fname)
 {
     Expr *RetExpr = RS->getRetValue();
     if (!RetExpr)
     {
         // e.g. `return;`
-        std::optional<Loc> loc = getLoc(RS->getBeginLoc(), RS->getEndLoc(), SM);
+        std::optional<Loc> loc = getLoc(RS->getBeginLoc(), RS->getEndLoc());
         if (!loc.has_value())
             return;
 
-        RW.InsertTextBefore(RS->getBeginLoc(), construct_func_exit_ev(*loc));
+        Ctx::RW->InsertTextBefore(RS->getBeginLoc(), construct_func_exit_ev(*loc));
         return;
     }
 
-    std::optional<Loc> loc = getLoc(RetExpr->getBeginLoc(), Lexer::getLocForEndOfToken(RetExpr->getEndLoc(), 0, SM, LO), SM);
+    std::optional<Loc> loc = getLoc(RetExpr->getBeginLoc(), Lexer::getLocForEndOfToken(RetExpr->getEndLoc(), 0, *Ctx::SM, *Ctx::LO));
     if (!loc.has_value())
         return;
 
-    RW.InsertTextBefore(RS->getBeginLoc(), construct_func_return_ev(*loc, RS, SM, LO, serializer));
+    Ctx::RW->InsertTextBefore(RS->getBeginLoc(), construct_func_return_ev(*loc, RS));
 }

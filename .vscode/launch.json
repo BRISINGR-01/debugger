@@ -8,7 +8,7 @@
       "name": "Debug Clang Instrumenter",
       "type": "cppdbg",
       "request": "launch",
-      "program": "/usr/bin/clang-22",
+      "program": "/usr/bin/clang-23",
       "args": [
         "-cc1",
         "-triple",
@@ -38,10 +38,10 @@
         "-tune-cpu",
         "generic",
         "-debugger-tuning=gdb",
-        "-fdebug-compilation-dir=/home/alex/Desktop/VSC/debugger/instrumenters/cpp/tests/proj",
-        "-fcoverage-compilation-dir=/home/alex/Desktop/VSC/debugger/instrumenters/cpp/tests/proj",
+        "-fdebug-compilation-dir=/home/alex/Desktop/VSC/p2p-electrolyzer-stub",
+        "-fcoverage-compilation-dir=/home/alex/Desktop/VSC/p2p-electrolyzer-stub",
         "-resource-dir",
-        "/usr/lib/clang/22",
+        "/usr/lib/clang/23",
         "-internal-isystem",
         "/usr/bin/../lib64/gcc/x86_64-pc-linux-gnu/16/../../../../include/c++/16",
         "-internal-isystem",
@@ -49,7 +49,7 @@
         "-internal-isystem",
         "/usr/bin/../lib64/gcc/x86_64-pc-linux-gnu/16/../../../../include/c++/16/backward",
         "-internal-isystem",
-        "/usr/lib/clang/22/include",
+        "/usr/lib/clang/23/include",
         "-internal-isystem",
         "/usr/local/include",
         "-internal-isystem",
@@ -69,20 +69,47 @@
         "-fcxx-exceptions",
         "-fexceptions",
         "-load",
-        "../../build/Instrumenter.so",
+        "/home/alex/Desktop/VSC/debugger/instrumenters/cpp/build/Instrumenter.so",
+          "-internal-isystem",
+          "/nix/store/w3pq6f6xsvjq5sj6q84r7mh7ym6b0srv-ModbusLib-unstable/include",
+          "-internal-isystem",
+          "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/shared/include/electrolyzer",
+          "-internal-isystem",
+          "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/shared/include",
         "-plugin-arg-instrumenter",
-        "/home/alex/Desktop/VSC/debugger/instrumenters/cpp/tests/proj/.debug",
+        // "/home/alex/Desktop/VSC/debugger/instrumenters/cpp/tests/proj/.debug",
+        "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/.debug",
         "-faddrsig",
         "-fdwarf2-cfi-asm",
         "-o",
         "/tmp/example-4bd6da.o",
         "-x",
         "c++",
-        "main.cpp",
-        "dbg-emit.cpp"
+        // files
+        // "include/AddressMap.hpp",
+        // "include/TcpDevice.hpp",
+        // "include/handlers.hpp",
+        // "include/utils.hpp",
+        // "src/AddressMap.cpp",
+        // "src/TcpDevice.cpp",
+        // "src/handlers.cpp",
+        // "src/main.cpp",
+        // "src/utils.cpp",
+        // "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/shared/src/electrolyzer/registers/Bit.cpp",
+        // "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/shared/src/electrolyzer/registers/Register.cpp",
+        // "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/shared/src/electrolyzer/registers/Word.cpp",
+          // "-internal-isystem",
+          // "include/subsystems",
+          // "-internal-isystem",
+          // "include",
+          // "src/subsystems/PowerSupply.cpp",
+          // "include/subsystems/PowerSupply.hpp",
+
+        "for-loops.cpp"
       ],
       // clang++ -fplugin=../build/Instrumenter.so -std=c++20 printVals.cpp -fplugin-arg-instrumenter-/home/alex/Desktop/VSC/debugger/instrumenters/cpp/test/.debug -o /dev/null -### 2>&1 | grep -- '"-cc1"' | python3 -c 'import sys,shlex,json; print(json.dumps(shlex.split(sys.stdin.read())[1:]))' | c
-      "cwd": "${workspaceFolder}/instrumenters/cpp/tests/proj",
+      // "cwd": "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/electrolyzer-stub/electrolyzer",
+      "cwd": "/home/alex/Desktop/VSC/debugger/instrumenters/cpp/tests/syntax",
       "stopAtEntry": false,
       "externalConsole": false,
       "MIMode": "gdb",
@@ -130,26 +157,17 @@
     {
       "name": "Launch cli",
       "program": "/home/alex/Desktop/VSC/debugger/debugger/cli.ts",
-      "cwd": "/home/alex/Desktop/VSC/debugger/instrumenters/cpp/test",
+      // "cwd": "/home/alex/Desktop/VSC/debugger/instrumenters/cpp/tests/proj",
+      "cwd": "/home/alex/Desktop/VSC/p2p-electrolyzer-stub/electrolyzer-stub/electrolyzer",
       "request": "launch",
-      "skipFiles": [
-        "<node_internals>/**"
-      ],
+      "skipFiles": ["<node_internals>/**"],
       "type": "node",
       "args": [
-        "./cmake.sh && ./build/app"
+        "ls"
+        // "./cmake.sh && ./build/app"
+        // "nix develop .",
+        // "-I",
       ]
     },
-    {
-      "name": "Python Debugger: Current File",
-      "type": "debugpy",
-      "request": "launch",
-      "args": [
-        "--exe",
-        "cpp/test/main.o"
-      ],
-      "program": "${file}",
-      "console": "integratedTerminal"
-    }
   ]
 }

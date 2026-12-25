@@ -9,6 +9,7 @@ export type Config = {
 	disable: boolean;
 	shouldWatch: boolean;
 	httpPort: number;
+	includeHeaders: string[];
 };
 
 const defaultData: Config = {
@@ -19,24 +20,35 @@ const defaultData: Config = {
 	disable: false,
 	shouldWatch: true,
 	httpPort: 5634,
+	includeHeaders: [],
 };
 
+function mergeConfigs(primary: Record<string, any>, secondary: Record<string, any>) {
+	const res: Record<string, any> = {};
+
+	for (const key in defaultData) {
+		if (key in secondary) res[key] = secondary[key];
+		if (key in primary) res[key] = primary[key];
+	}
+
+	return res as Config;
+}
+
 export default function loadConfig(options: Config, debugDir: string) {
+	console.info("Loading config");
+
 	const file = path.join(debugDir, ".dbg-config.json");
 
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 
-	let data: Config = {
-		...defaultData,
-		...options,
-	};
+	let data: Config = mergeConfigs(options, defaultData);
 
 	if (fs.existsSync(file)) {
+		console.info("Loading config file");
 		const loaded = load(file);
-		data = {
-			...options,
-			...loaded,
-		};
+		data = mergeConfigs(options, loaded);
+	} else {
+		console.info("Creating config file");
 	}
 
 	data.ioFilePath = path.join(debugDir, ".dbg-socket");

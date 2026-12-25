@@ -36,12 +36,14 @@ public:
       std::cerr << "Directory " << outputDir << " doesn't exist" << std::endl;
       exit(1);
     }
+
     outputDir = std::filesystem::canonical(outputDir);
     if (outputDir.empty())
     {
       std::cerr << "Output directory cannot be empty" << std::endl;
       exit(1);
     }
+
     if (!outputDir.has_parent_path())
     {
       std::cerr << "Output directory must have a parent" << std::endl;
